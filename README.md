@@ -34,6 +34,17 @@ powershell -ExecutionPolicy Bypass -File E:\Deepseek\lst-plc-skills\install.ps1
   git -C "E:\Deepseek harness\lst-mirror-git" push origin main
   ```
 
+## 本机编程环境（2026-12-22 已配）
+
+| 组件 | 版本 / 位置 |
+|---|---|
+| Python | DSH 内置 3.12.14（已加入用户 PATH）`…\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe` |
+| pytest | 9.2.0 |
+| matplotlib | 3.11.2 |
+| Node / npm | v24.19.0 / 11.17.0 |
+| @mermaid-js/mermaid-cli | 12.2.0 → `mmdc`（puppeteer + Chrome for Testing 已下载） |
+| git | 2.53，代理 `http://127.0.0.1:7890`（仓库级已配），GCM 凭据已存 |
+
 ## 注意
 
 - 工程文件 `*.project` 是二进制，**不要进 git**；进 git 的是 `mirror_export` 出来的 `.st` 文本（`E:\Deepseek harness\lst-mirror-git`）
