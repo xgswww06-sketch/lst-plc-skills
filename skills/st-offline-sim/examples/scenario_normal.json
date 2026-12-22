@@ -1,0 +1,189 @@
+{
+  "name": "normal_95_96_100_to_110",
+  "description": "正常路径：本工位步 90 已发 10；下工位通道 0 回 10 → 步 95 记目标 430.0 → 步 96 发绝对运动命令 → 到位停稳进 100 → 松电缸并发 20 → 两个电缸 xAtHome 都为真后进 110（停止边界）。",
+  "max_ms": 3000,
+  "initial": {
+    "inputs": {
+      "Automode": true,
+      "InOut_Axis_Z.AxisStatus.lrActPos": 530.0,
+      "InOut_Axis_Z.AxisStatus.xAxis_Standstill": true,
+      "InOut_Axis_Z.AxisStatus.iMoveStatus": 0,
+      "InOut_Cy_UpGrip1.ELectricStatus.xAtWork": true,
+      "InOut_Cy_UpGrip1.ELectricStatus.xAtHome": false,
+      "InOut_Cy_UpGrip2.ELectricStatus.xAtWork": true,
+      "InOut_Cy_UpGrip2.ELectricStatus.xAtHome": false
+    },
+    "handshake": {
+      "InOut_Station_commun.iFrom_NextStation[0]": 0,
+      "InOut_Station_commun.iTo_NextStaion[0]": 10,
+      "InOut_Station_commun.iFrom_NextStation[1]": 0,
+      "InOut_Station_commun.iTo_NextStaion[1]": 0
+    }
+  },
+  "placeholders": [
+    {
+      "what": "Z 轴驱动器接收绝对运动命令：t=10ms 置 xMoveAbs，t=20ms 才把 iMoveStatus 置 30",
+      "delay_ms": 10,
+      "assumption": "占位：只用于证明命令与反馈分离时步 96 会等待；不是驱动器实测响应时间。"
+    },
+    {
+      "what": "Z 轴从 530.0 下降到 430.0 并停稳：t=10ms 发令，t=900ms 才给到位反馈",
+      "delay_ms": 890,
+      "assumption": "占位：人为给 890ms 行程时间，令 lrActPos=430.0、xAxis_Standstill=TRUE；不是轴动力学或真机节拍。"
+    },
+    {
+      "what": "电缸 1 从步 100 松夹命令到 xAtHome：t=910ms 首次执行步 100 松夹输出，t=1250ms 回原位",
+      "delay_ms": 340,
+      "assumption": "占位：仅让电缸 1 先到位，验证单个 xAtHome 不足以离开步 100；不是实测时间。"
+    },
+    {
+      "what": "电缸 2 从步 100 松夹命令到 xAtHome：t=910ms 首次执行步 100 松夹输出，t=1600ms 回原位",
+      "delay_ms": 690,
+      "assumption": "占位：人为晚于电缸 1；不是实测时间。"
+    }
+  ],
+  "events": [
+    {
+      "at_ms": 0,
+      "type": "handshake",
+      "changes": {
+        "InOut_Station_commun.iFrom_NextStation[0]": 10
+      },
+      "note": "下工位回 10；本工位 iTo_NextStaion[0] 在 initial 中已是 10"
+    },
+    {
+      "at_ms": 20,
+      "type": "sensor",
+      "changes": {
+        "InOut_Axis_Z.AxisStatus.iMoveStatus": 30,
+        "InOut_Axis_Z.AxisStatus.xAxis_Standstill": false
+      },
+      "note": "占位反馈：t=10ms 下发绝对运动后驱动器才进入运行/离位"
+    },
+    {
+      "at_ms": 900,
+      "type": "sensor",
+      "changes": {
+        "InOut_Axis_Z.AxisStatus.lrActPos": 430.0,
+        "InOut_Axis_Z.AxisStatus.xAxis_Standstill": true,
+        "InOut_Axis_Z.AxisStatus.iMoveStatus": 0
+      },
+      "note": "占位到位：绝对位置 530.0-100.0=430.0 且停稳"
+    },
+    {
+      "at_ms": 1250,
+      "type": "sensor",
+      "changes": {
+        "InOut_Cy_UpGrip1.ELectricStatus.xAtHome": true,
+        "InOut_Cy_UpGrip1.ELectricStatus.xAtWork": false
+      },
+      "note": "占位反馈：只有电缸 1 回原位"
+    },
+    {
+      "at_ms": 1600,
+      "type": "sensor",
+      "changes": {
+        "InOut_Cy_UpGrip2.ELectricStatus.xAtHome": true,
+        "InOut_Cy_UpGrip2.ELectricStatus.xAtWork": false
+      },
+      "note": "占位反馈：电缸 2 也回原位，两路 xAtHome 同时为真"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "正常路径最终进入步 110 入口",
+      "type": "final_step_equals",
+      "value": 110
+    },
+    {
+      "name": "步序列严格为 95→96→100→110（无跳步/回头）",
+      "type": "step_sequence_equals",
+      "steps": [
+        95,
+        96,
+        100,
+        110
+      ]
+    },
+    {
+      "name": "步 95 收到下工位 10 的同一拍记目标并进 96",
+      "type": "transition",
+      "from_step": 95,
+      "to_step": 96,
+      "at_ms": 0
+    },
+    {
+      "name": "步 95 记下降目标 = 当前位置 530.0 - 偏移 100.0 = 430.0",
+      "type": "var_equals",
+      "var": "UpLine_Z_Descend_Target",
+      "value": 430.0,
+      "tolerance": 1e-06
+    },
+    {
+      "name": "步 96 下发绝对位置目标并置 xMoveAbs",
+      "type": "action_contains",
+      "text": "InOut_Axis_Z.AxisPara.lAbsTargetPos := UpLine_Z_Descend_Target; InOut_Axis_Z.AxisCmd.xMoveAbs := TRUE",
+      "at_least": 1
+    },
+    {
+      "name": "只有位置到 430.0 且 xAxis_Standstill 为真才在 t=900ms 进 100",
+      "type": "reaches_step",
+      "step": 100,
+      "min_ms": 900,
+      "max_ms": 900
+    },
+    {
+      "name": "步 100 复位两路 ToWork 且置两路 ToHome",
+      "type": "action_contains",
+      "text": "ELectricCtrl.xAuto_ExeToHome := TRUE",
+      "step": 100,
+      "at_least": 2
+    },
+    {
+      "name": "步 100 两路 xAuto_ExeToWork 均被清 FALSE",
+      "type": "action_contains",
+      "text": "ELectricCtrl.xAuto_ExeToWork := FALSE",
+      "step": 100,
+      "at_least": 2
+    },
+    {
+      "name": "步 100 给下工位通道 0 发 20",
+      "type": "action_contains",
+      "text": "InOut_Station_commun.iTo_NextStaion[0] := 20",
+      "step": 100,
+      "at_least": 1
+    },
+    {
+      "name": "产品通道 1 未被误发 20",
+      "type": "action_not_contains",
+      "text": "InOut_Station_commun.iTo_NextStaion[1] := 20"
+    },
+    {
+      "name": "最终握手字典保留通道 0 发出的 20（电平）",
+      "type": "handshake_equals",
+      "key": "InOut_Station_commun.iTo_NextStaion[0]",
+      "value": 20
+    },
+    {
+      "name": "仅电缸 1 在 t=1250ms 到位时不能提前进 110",
+      "type": "transition_absent",
+      "from_step": 100,
+      "to_step": 110,
+      "min_ms": 1250,
+      "max_ms": 1590
+    },
+    {
+      "name": "两个电缸 xAtHome 都为真才在 t=1600ms 进 110",
+      "type": "reaches_step",
+      "step": 110,
+      "min_ms": 1600,
+      "max_ms": 1600
+    },
+    {
+      "name": "正常路径不置掉料/超时标志",
+      "type": "var_equals",
+      "var": "xDownCommTimeout",
+      "value": false
+    }
+  ]
+}

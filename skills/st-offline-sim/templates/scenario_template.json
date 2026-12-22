@@ -1,0 +1,91 @@
+{
+  "name": "替换为场景名",
+  "description": "说明本场景验证哪条路径/哪个异常；先留空再填。",
+  "max_ms": 2000,
+  "initial": {
+    "inputs": {
+      "Automode": true,
+      "<原FB输入/传感器/轴状态/电缸状态名>": 0
+    },
+    "vars": {
+      "<需要覆盖默认值的FB局部量>": 0
+    },
+    "handshake": {
+      "<握手字典键，建议用完整路径>": 0
+    }
+  },
+  "placeholders": [
+    {
+      "what": "被占位的物理时序（轴运动/电缸到位/传感器经过等）",
+      "delay_ms": 100,
+      "assumption": "写明这是人为占位、为何取该值、不代表真机节拍"
+    }
+  ],
+  "events": [
+    {
+      "at_ms": 0,
+      "type": "handshake",
+      "changes": {
+        "<iFrom_NextStation[0] 等握手键>": 10
+      },
+      "note": "握手码变化；10/20/30 是电平，不自动消费"
+    },
+    {
+      "at_ms": 20,
+      "type": "sensor",
+      "changes": {
+        "<轴位置/停稳/电缸 xAtHome 等输入名>": true
+      },
+      "note": "传感器/到位反馈变化；at_ms 必须是 10 的整数倍"
+    },
+    {
+      "at_ms": 200,
+      "type": "timeout",
+      "changes": {
+        "<外部已锁存的超时/掉料标志>": true
+      },
+      "note": "仅用于注入外部超时位；自然 TON 超时请交给 TimeoutSpec，不要手写此事件"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "最终进入期望步",
+      "type": "final_step_equals",
+      "value": 0
+    },
+    {
+      "name": "关键跳转发生在期望窗口（边界含端点）",
+      "type": "transition",
+      "from_step": 0,
+      "to_step": 0,
+      "min_ms": 0,
+      "max_ms": 0
+    },
+    {
+      "name": "不希望发生的提前跳转（禁用窗口内不得出现）",
+      "type": "transition_absent",
+      "from_step": 0,
+      "to_step": 0,
+      "min_ms": 0,
+      "max_ms": 0
+    },
+    {
+      "name": "关键动作确实执行",
+      "type": "action_contains",
+      "text": "<动作 label 子串>",
+      "at_least": 1
+    },
+    {
+      "name": "关键握手值",
+      "type": "handshake_equals",
+      "key": "<握手键>",
+      "value": 20
+    },
+    {
+      "name": "关键内部标志/目标值",
+      "type": "var_equals",
+      "var": "<FB局部变量名>",
+      "value": 0
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "name": "downcomm_timeout_95_to_110",
+  "description": "超时兜底：步 95 只有本工位发出的 10，迟迟收不到下工位 10；ton_95 满 10s 后置 Datasize=3、xDownCommTimeout=TRUE，仍按 630.0-100.0=530.0 下降并松电缸，但步 100 不发送 20。",
+  "max_ms": 12500,
+  "initial": {
+    "inputs": {
+      "Automode": true,
+      "InOut_Axis_Z.AxisStatus.lrActPos": 630.0,
+      "InOut_Axis_Z.AxisStatus.xAxis_Standstill": true,
+      "InOut_Axis_Z.AxisStatus.iMoveStatus": 0,
+      "InOut_Cy_UpGrip1.ELectricStatus.xAtWork": true,
+      "InOut_Cy_UpGrip1.ELectricStatus.xAtHome": false,
+      "InOut_Cy_UpGrip2.ELectricStatus.xAtWork": true,
+      "InOut_Cy_UpGrip2.ELectricStatus.xAtHome": false
+    },
+    "handshake": {
+      "InOut_Station_commun.iFrom_NextStation[0]": 0,
+      "InOut_Station_commun.iTo_NextStaion[0]": 10,
+      "InOut_Station_commun.iFrom_NextStation[1]": 0,
+      "InOut_Station_commun.iTo_NextStaion[1]": 0
+    }
+  },
+  "placeholders": [
+    {
+      "what": "Z 轴驱动器接收 t=10010ms 的绝对运动命令：t=10020ms 才置 iMoveStatus=30",
+      "delay_ms": 10,
+      "assumption": "占位反馈，不是驱动器实测响应；ton_95 的 10s 是原 FB 的 PT，不是占位。"
+    },
+    {
+      "what": "Z 轴从 630.0 降到 530.0 并停稳：t=10010ms 发令，t=10800ms 才给到位反馈",
+      "delay_ms": 790,
+      "assumption": "占位：人为给 790ms 行程时间；不是轴动力学或真机节拍。"
+    },
+    {
+      "what": "电缸 1 从步 100 松夹命令到 xAtHome：t=10810ms 首次执行步 100 松夹输出，t=11450ms 回原位",
+      "delay_ms": 640,
+      "assumption": "占位：仅电缸 1 先到位，仍不能离开步 100。"
+    },
+    {
+      "what": "电缸 2 从步 100 松夹命令到 xAtHome：t=10810ms 首次执行步 100 松夹输出，t=11900ms 回原位",
+      "delay_ms": 1090,
+      "assumption": "占位：两路 xAtHome 同时为真后才进 110；不是实测时间。"
+    }
+  ],
+  "events": [
+    {
+      "at_ms": 10020,
+      "type": "sensor",
+      "changes": {
+        "InOut_Axis_Z.AxisStatus.iMoveStatus": 30,
+        "InOut_Axis_Z.AxisStatus.xAxis_Standstill": false
+      },
+      "note": "占位反馈：t=10010ms 下发绝对运动后驱动器进入运行/离位"
+    },
+    {
+      "at_ms": 10800,
+      "type": "sensor",
+      "changes": {
+        "InOut_Axis_Z.AxisStatus.lrActPos": 530.0,
+        "InOut_Axis_Z.AxisStatus.xAxis_Standstill": true,
+        "InOut_Axis_Z.AxisStatus.iMoveStatus": 0
+      },
+      "note": "占位到位：绝对位置 630.0-100.0=530.0 且停稳"
+    },
+    {
+      "at_ms": 11450,
+      "type": "sensor",
+      "changes": {
+        "InOut_Cy_UpGrip1.ELectricStatus.xAtHome": true,
+        "InOut_Cy_UpGrip1.ELectricStatus.xAtWork": false
+      },
+      "note": "占位反馈：只有电缸 1 回原位"
+    },
+    {
+      "at_ms": 11900,
+      "type": "sensor",
+      "changes": {
+        "InOut_Cy_UpGrip2.ELectricStatus.xAtHome": true,
+        "InOut_Cy_UpGrip2.ELectricStatus.xAtWork": false
+      },
+      "note": "占位反馈：电缸 2 也回原位，两路 xAtHome 同时为真"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "超时/掉料兜底最终仍到步 110 入口",
+      "type": "final_step_equals",
+      "value": 110
+    },
+    {
+      "name": "超时路径步序列仍为 95→96→100→110",
+      "type": "step_sequence_equals",
+      "steps": [
+        95,
+        96,
+        100,
+        110
+      ]
+    },
+    {
+      "name": "ton_95 从 t=0 累计到 t=10000ms 才由 Q 触发 95→96",
+      "type": "transition",
+      "from_step": 95,
+      "to_step": 96,
+      "at_ms": 10000
+    },
+    {
+      "name": "ton_95 超时后 Datasize 被置为 3（按掉料处理）",
+      "type": "var_equals",
+      "var": "Datasize",
+      "value": 3
+    },
+    {
+      "name": "ton_95 超时后 xDownCommTimeout 锁存为 TRUE",
+      "type": "var_equals",
+      "var": "xDownCommTimeout",
+      "value": true
+    },
+    {
+      "name": "超时分支仍记下降目标 630.0-100.0=530.0",
+      "type": "var_equals",
+      "var": "UpLine_Z_Descend_Target",
+      "value": 530.0,
+      "tolerance": 1e-06
+    },
+    {
+      "name": "超时分支同样下降到目标且停稳后在 t=10800ms 进 100",
+      "type": "reaches_step",
+      "step": 100,
+      "min_ms": 10800,
+      "max_ms": 10800
+    },
+    {
+      "name": "掉料/超时时步 100 不向通道 0 发 20",
+      "type": "action_not_contains",
+      "text": "InOut_Station_commun.iTo_NextStaion[0] := 20"
+    },
+    {
+      "name": "掉料/超时时步 100 也不向通道 1 发 20",
+      "type": "action_not_contains",
+      "text": "InOut_Station_commun.iTo_NextStaion[1] := 20"
+    },
+    {
+      "name": "未发 20，通道 0 的电平握手码仍是原先的 10",
+      "type": "handshake_equals",
+      "key": "InOut_Station_commun.iTo_NextStaion[0]",
+      "value": 10
+    },
+    {
+      "name": "即使按掉料处理，步 100 仍松两路电缸回原位",
+      "type": "action_contains",
+      "text": "ELectricCtrl.xAuto_ExeToHome := TRUE",
+      "step": 100,
+      "at_least": 2
+    },
+    {
+      "name": "仅电缸 1 在 t=11450ms 到位时不能提前进 110",
+      "type": "transition_absent",
+      "from_step": 100,
+      "to_step": 110,
+      "min_ms": 11450,
+      "max_ms": 11890
+    },
+    {
+      "name": "两个电缸 xAtHome 都为真才在 t=11900ms 进 110",
+      "type": "reaches_step",
+      "step": 110,
+      "min_ms": 11900,
+      "max_ms": 11900
+    }
+  ]
+}

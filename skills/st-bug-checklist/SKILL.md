@@ -79,3 +79,36 @@ IF DelayPackFeedTON.Q AND recodstoppos<1000 THEN 松夹 END_IF // 小毛巾
 - 机器人收发：`ST105TCP_Sever.sSendLog[0..49]` + `iSendLogSrc`（1 上分支 / 2 下分支 / 3 DetectZ1 / 4 DetectZ2）、`sSendLogLast`、`iSendLogIdx`。
 - `GVL.iRobotMsgCnt`：上电以来收到几帧（=0 说明还没收到过）。
 - 时序要精确到 ms：`trace_analyze_variables`。
+
+---
+
+## 附录 A：本项目编码约定（只约束**新增/改动**的代码）
+
+> 现有 188 个文件是历史风格 —— **不要**为了"规范"去重命名/重构旧代码。新写或改动的部分按下面来。
+
+| 前缀 | 含义 | 例 |
+|---|---|---|
+| `bIN_` / `bIn_` | 输入 BOOL | `bIN_GripSensor` |
+| `InOut_` | VAR_IN_OUT 接口 | `InOut_Axis_Z1` |
+| `Out_` | 输出 | `Out_PackFeeding` |
+| `b` / `x` | BOOL（`x` 多为状态/标志） | `bPath_ToConveyor`、`xAthome` |
+| `i` | INT | `iFrom_LastStaion` |
+| `lr` / `l` | LREAL | `lrActPos`、`lAbsTargetPos` |
+| `ton` / `tonXxx` | TON 实例 | `tonStep50` |
+| `rt` / `rtXxx` | R_TRIG | `rtEndSensor` |
+
+- 注释中文；缩进用 **Tab**；改动处标 `//[新增]`、`//[改]`（保留原句再加说明）。
+- 成组字段用 DUT/STRUCT（`DUT_*` / `ST_*`）；接口参数成组用 `VAR_IN_OUT` 结构体。**新代码不要平铺复制一大段同名变量**。
+- 新 FB 接口参数命名：`bIn_Xxx` / `xIn_Xxx` / `tIn_Xxx` / `bOut_Xxx`（与现有 `InOut_Cy_UpGrip1` 风格并存即可）。
+- **绝不改 `DataSave_Process` 的字段**（ADR+SIZEOF 整体保存，加字段会废掉 `C:/Datamaintain` 配方）→ 新参数放独立 GVL / 独立结构体。
+- 改动前先看 mirror / git 历史；改完 compile 0 error；不擅自下载。
+
+## 附录 B：工业安全红线（写逻辑前先过一遍）
+
+1. **急停/暂停语义先问清**：定时器若要在暂停时冻结 → `IN := 条件 AND automode`（或 `AND NOT bPause`）；若暂停时也要计时 → 显式注释。绝不能一边 `IF automode` 门控整个分支、一边又指望超时来解套（→ 死锁，见第 1 节）。
+2. **报警/诊断不得成为唯一出口**：把某位并入 `Station.Alarm` 前自问："报警置位后，清它的路径还走得到吗？" 状态机里**退出/复位类动作放在 `IF automode` 之外**。
+3. **传感器防抖**：先确认硬件滤波；对"一闪而过"的信号（布料经过光电、短脉冲）用**上升沿锁存**（R_TRIG / `bArrived`），不要只用电平 + 长延时。
+4. **动作互锁**：两侧动作之间要有交叉条件（`NOT b_Z2_Packing`、`NOT 对方线 Busy`…）；修改取料/放料条件时，检查原本互锁的项是否被删掉。
+5. **超时兜底**：每个"等外部信号"的步都要有超时（`tonStepXX` + `xStepXXTout`）+ 明确异常去向（按掉料 / 返回上一步 / 报警），**只执行一次**、可复位。
+6. **安全动作不自动化**：不盲目挂同步（可能还夹着料→撕料）；不盲目松夹；不把运动类动作放进"超时自动恢复"。
+7. **"所有情况"要问清**：改步序时确认异常路径（`Datasize=3`、超时、掉料）是否也要走新动作 —— 2026-12-14 的"所有情况都降 100"就是例子。
