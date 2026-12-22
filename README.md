@@ -1,5 +1,9 @@
 # LST PLC skills（DeepSeek Harness · CODESYS 现场）
 
+> GitHub: https://github.com/xgswww06-sketch/lst-plc-skills （public）
+> 镜像快照仓库: https://github.com/xgswww06-sketch/lst-mirror-git （private）
+> 本机 git 走代理 `http://127.0.0.1:7890`（仓库级 `http.proxy` 已配）；`git push` 直接可用。
+
 给 DeepSeek Harness 用的 4 个 skill，来自 2026-12 月 LST 毛巾折叠线现场调试经验的沉淀。
 
 | skill | 用途 |
