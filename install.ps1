@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
   install.ps1 — 把本仓库的 skills\* 安装到 DeepSeek Harness 的 skills 目录
   用法：  powershell -ExecutionPolicy Bypass -File install.ps1 [-Target <dir>] [-Force]

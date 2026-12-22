@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
   snapshot-commit.ps1 — 把 ST 镜像仓库的改动提交成一条快照
   用法：
